@@ -1,0 +1,909 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>KollyMaja – Tamil Movie Ranking Game</title>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=DM+Sans:ital,wght@0,300;0,400;0,600;1,400&display=swap" rel="stylesheet">
+<script src="/socket.io/socket.io.js"></script>
+<style>
+:root{--red:#e8002d;--gold:#f5c518;--darker:#050508;--surface:#12121a;--surface2:#1c1c28;--surface3:#252535;--text:#f0eef8;--muted:#8884a0;--border:#2e2e44;--green:#22c55e;}
+*{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--darker);color:var(--text);font-family:'DM Sans',sans-serif;min-height:100vh;overflow-x:hidden;}
+body::before{content:'';position:fixed;inset:0;pointer-events:none;z-index:0;background-image:url("data:image/svg+xml,%3Csvg viewBox='0 0 200 200' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.85' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");}
+.screen{display:none;position:fixed;inset:0;z-index:1;overflow-y:auto;background:var(--darker);}
+.screen.active{display:block;}
+.logo{font-family:'Bebas Neue',sans-serif;font-size:clamp(2.5rem,8vw,5rem);letter-spacing:0.08em;line-height:1;background:linear-gradient(135deg,var(--gold) 0%,var(--red) 60%,#ff6b35 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.logo-sub{font-size:0.75rem;letter-spacing:0.3em;text-transform:uppercase;color:var(--muted);margin-top:4px;}
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:14px 32px;border:none;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:0.95rem;font-weight:600;cursor:pointer;transition:all 0.2s;letter-spacing:0.03em;}
+.btn-primary{background:var(--red);color:white;}.btn-primary:hover{background:#c00025;transform:translateY(-1px);}
+.btn-gold{background:var(--gold);color:#0a0a0f;}.btn-gold:hover{background:#e0b015;transform:translateY(-1px);}
+.btn-ghost{background:transparent;color:var(--text);border:1px solid var(--border);}.btn-ghost:hover{background:var(--surface2);}
+.input-field{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:12px 16px;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:0.95rem;width:100%;transition:border-color 0.2s;outline:none;}
+.input-field:focus{border-color:var(--red);}.input-field::placeholder{color:var(--muted);}
+select.input-field{cursor:pointer;appearance:none;}
+.select-wrap{position:relative;}.select-wrap::after{content:'▾';position:absolute;right:14px;top:50%;transform:translateY(-50%);color:var(--muted);pointer-events:none;}
+.tag{display:inline-block;padding:3px 10px;border-radius:100px;font-size:0.7rem;letter-spacing:0.1em;text-transform:uppercase;font-weight:600;}
+.tag-red{background:rgba(232,0,45,0.2);color:var(--red)}.tag-gold{background:rgba(245,197,24,0.15);color:var(--gold)}.tag-green{background:rgba(34,197,94,0.15);color:var(--green)}
+.online-dot{width:7px;height:7px;background:var(--green);border-radius:50%;box-shadow:0 0 5px var(--green);display:inline-block;}
+::-webkit-scrollbar{width:5px}::-webkit-scrollbar-track{background:transparent}::-webkit-scrollbar-thumb{background:var(--border);border-radius:3px}
+@keyframes fadeUp{from{opacity:0;transform:translateY(20px)}to{opacity:1;transform:none}}
+@keyframes fadeIn{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@keyframes pulse{0%,100%{opacity:1;transform:scale(1)}50%{opacity:0.5;transform:scale(0.7)}}
+@keyframes cardIn{from{opacity:0;transform:translateY(16px) scale(0.97)}to{opacity:1;transform:none}}
+@keyframes popIn{from{opacity:0;transform:scale(0.85) translateY(6px)}to{opacity:1;transform:none}}
+@keyframes slideUp{from{transform:translateY(20px);opacity:0}to{transform:none;opacity:1}}
+@keyframes floatCard{0%{opacity:0;transform:translateY(12px) rotate(var(--r,0deg))}15%{opacity:1}50%{transform:translateY(-8px) rotate(var(--r,0deg))}85%{opacity:1}100%{opacity:0;transform:translateY(12px) rotate(var(--r,0deg))}}
+@keyframes tickerMove{0%{transform:translateX(0)}100%{transform:translateX(-50%)}}
+@keyframes ctaPulse{0%,100%{box-shadow:0 0 0 0 rgba(232,0,45,0.4)}50%{box-shadow:0 0 0 10px rgba(232,0,45,0)}}
+
+/* ── LANDING ── */
+#screen-landing{min-height:100vh;position:relative;overflow:hidden;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;text-align:center;isolation:isolate;}
+#screen-landing::after{content:'';position:absolute;inset:0;pointer-events:none;background:radial-gradient(ellipse 80% 60% at 50% 40%,rgba(232,0,45,0.12) 0%,transparent 70%),radial-gradient(ellipse 50% 40% at 20% 80%,rgba(245,197,24,0.07) 0%,transparent 60%);}
+.landing-filmstrip{position:absolute;top:0;left:0;right:0;bottom:0;pointer-events:none;overflow:hidden;z-index:0;}
+.landing-filmstrip::before{content:'';position:absolute;top:-20%;left:-10%;width:140%;height:140%;background:repeating-linear-gradient(-55deg,transparent 0px,transparent 60px,rgba(245,197,24,0.02) 60px,rgba(245,197,24,0.02) 62px);}
+.star-cards{position:absolute;inset:0;pointer-events:none;z-index:0;}
+.star-card{position:absolute;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:10px 10px 20px;display:flex;flex-direction:column;align-items:center;gap:6px;box-shadow:0 8px 32px rgba(0,0,0,0.5);animation:floatCard 6s ease-in-out infinite;opacity:0;animation-fill-mode:both;}
+.star-card-face{width:64px;height:64px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:2rem;background:var(--surface2);}
+.star-card-name{font-size:0.6rem;letter-spacing:0.12em;text-transform:uppercase;color:var(--muted);white-space:nowrap;}
+.star-card-role{font-size:0.55rem;color:var(--red);letter-spacing:0.1em;text-transform:uppercase;}
+.star-card:nth-child(1){top:8%;left:3%;transform:rotate(-8deg);animation-delay:0s;animation-duration:7s}
+.star-card:nth-child(2){top:5%;right:4%;transform:rotate(6deg);animation-delay:1s;animation-duration:8s}
+.star-card:nth-child(3){top:35%;left:1%;transform:rotate(-4deg);animation-delay:0.5s;animation-duration:6.5s}
+.star-card:nth-child(4){top:32%;right:2%;transform:rotate(7deg);animation-delay:1.5s;animation-duration:7.5s}
+.star-card:nth-child(5){bottom:10%;left:4%;transform:rotate(5deg);animation-delay:0.8s;animation-duration:6s}
+.star-card:nth-child(6){bottom:8%;right:3%;transform:rotate(-6deg);animation-delay:1.8s;animation-duration:8.5s}
+.star-card:nth-child(7){top:60%;left:0%;transform:rotate(-3deg);animation-delay:2.2s;animation-duration:7s}
+.star-card:nth-child(8){top:15%;left:18%;transform:rotate(4deg);animation-delay:2.8s;animation-duration:9s}
+.star-card:nth-child(9){top:18%;right:18%;transform:rotate(-5deg);animation-delay:3.2s;animation-duration:6.8s}
+.star-card:nth-child(10){bottom:20%;left:16%;transform:rotate(3deg);animation-delay:3.8s;animation-duration:7.2s}
+.film-holes{position:absolute;bottom:0;left:0;right:0;height:40px;display:flex;align-items:center;justify-content:space-around;pointer-events:none;z-index:1;opacity:0.15;}
+.film-hole{width:18px;height:14px;border:2px solid var(--muted);border-radius:3px;}
+.landing-hero{position:relative;z-index:2;max-width:560px;}
+.landing-eyebrow{display:inline-flex;align-items:center;gap:8px;background:rgba(232,0,45,0.1);border:1px solid rgba(232,0,45,0.3);color:var(--red);font-size:0.7rem;letter-spacing:0.3em;text-transform:uppercase;padding:6px 16px;border-radius:100px;margin-bottom:28px;animation:fadeUp 0.6s ease both;}
+.eyebrow-dot{width:6px;height:6px;background:var(--red);border-radius:50%;animation:pulse 2s infinite;}
+.landing-title{font-family:'Bebas Neue',sans-serif;font-size:clamp(4.5rem,18vw,9rem);letter-spacing:0.04em;line-height:0.9;background:linear-gradient(160deg,#fff5d0 0%,var(--gold) 35%,var(--red) 70%,#ff4060 100%);-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;animation:fadeUp 0.7s 0.1s ease both;filter:drop-shadow(0 0 40px rgba(232,0,45,0.25));}
+.landing-title-sub{font-family:'Bebas Neue',sans-serif;font-size:clamp(1.2rem,4vw,2rem);letter-spacing:0.35em;color:var(--muted);margin-top:4px;margin-bottom:20px;animation:fadeUp 0.7s 0.2s ease both;}
+.landing-ticker{display:flex;gap:0;overflow:hidden;margin:0 auto 28px;mask-image:linear-gradient(90deg,transparent,black 15%,black 85%,transparent);-webkit-mask-image:linear-gradient(90deg,transparent,black 15%,black 85%,transparent);animation:fadeUp 0.7s 0.3s ease both;}
+.ticker-track{display:flex;gap:12px;white-space:nowrap;animation:tickerMove 20s linear infinite;}
+.ticker-track:nth-child(2){animation-delay:-10s}
+.ticker-item{padding:5px 14px;border:1px solid var(--border);border-radius:100px;font-size:0.75rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);flex-shrink:0;background:var(--surface2);}
+.ticker-item.hot{border-color:var(--red);color:var(--red);background:rgba(232,0,45,0.08)}
+.landing-desc{color:var(--muted);line-height:1.7;font-size:0.95rem;max-width:400px;margin:0 auto 36px;animation:fadeUp 0.7s 0.35s ease both;}
+.landing-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center;animation:fadeUp 0.7s 0.45s ease both;}
+.btn-landing-primary{background:var(--red);color:white;padding:16px 36px;font-size:1rem;font-weight:700;border-radius:8px;border:none;cursor:pointer;font-family:'DM Sans',sans-serif;letter-spacing:0.04em;transition:all 0.2s;display:inline-flex;align-items:center;gap:10px;animation:ctaPulse 3s 2s ease infinite;}
+.btn-landing-primary:hover{background:#c00025;transform:translateY(-2px);box-shadow:0 8px 24px rgba(232,0,45,0.35)}
+.btn-landing-ghost{background:transparent;color:var(--text);padding:16px 36px;font-size:1rem;font-weight:600;border-radius:8px;border:1px solid var(--border);cursor:pointer;font-family:'DM Sans',sans-serif;letter-spacing:0.04em;transition:all 0.2s;display:inline-flex;align-items:center;gap:10px;}
+.btn-landing-ghost:hover{background:var(--surface2);border-color:var(--muted);transform:translateY(-2px)}
+/* Daily Challenge pill */
+.daily-pill{display:inline-flex;align-items:center;gap:10px;background:linear-gradient(135deg,rgba(245,197,24,0.12),rgba(232,0,45,0.08));border:1px solid rgba(245,197,24,0.35);border-radius:12px;padding:14px 24px;margin-top:28px;cursor:pointer;transition:all 0.2s;animation:fadeUp 0.7s 0.55s ease both;}
+.daily-pill:hover{background:linear-gradient(135deg,rgba(245,197,24,0.2),rgba(232,0,45,0.12));transform:translateY(-1px);}
+.daily-pill-icon{font-size:1.4rem;}
+.daily-pill-text{text-align:left;}
+.daily-pill-title{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:0.08em;color:var(--gold);line-height:1;}
+.daily-pill-sub{font-size:0.68rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-top:2px;}
+
+/* ── MODAL ── */
+.modal-overlay{display:none;position:fixed;inset:0;background:rgba(0,0,0,0.75);z-index:100;align-items:center;justify-content:center;padding:20px;}
+.modal-overlay.open{display:flex;}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:12px;padding:32px;width:100%;max-width:480px;}
+.modal-title{font-family:'Bebas Neue',sans-serif;font-size:1.8rem;letter-spacing:0.06em;margin-bottom:24px;color:var(--gold);}
+.form-group{margin-bottom:16px;}
+.form-label{display:block;font-size:0.82rem;letter-spacing:0.1em;text-transform:uppercase;color:var(--muted);margin-bottom:8px;}
+.error-msg{color:var(--red);font-size:0.82rem;margin-top:8px;display:none;}
+
+/* ── LOBBY ── */
+#screen-lobby{min-height:100vh;padding:32px 20px;max-width:800px;margin:0 auto;}
+.lobby-header{display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:32px;flex-wrap:wrap;gap:12px;}
+.room-code{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px 20px;text-align:center;cursor:pointer;}
+.room-code-label{font-size:0.7rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:4px;}
+.room-code-value{font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:0.2em;color:var(--gold);}
+.players-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:12px;margin-bottom:32px;}
+.player-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:16px;text-align:center;}
+.player-card.host{border-color:var(--gold);}
+.player-avatar{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:1.2rem;margin:0 auto 10px;}
+.player-name{font-size:0.9rem;font-weight:600;}.player-status{font-size:0.72rem;color:var(--muted);margin-top:4px;}
+.settings-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:20px;}
+.setting-card{background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:16px;}
+.setting-label{font-size:0.75rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:12px;}
+.chip{padding:6px 14px;border-radius:100px;font-size:0.8rem;border:1px solid var(--border);background:var(--surface3);color:var(--muted);cursor:pointer;transition:all 0.15s;user-select:none;}
+.chip.active{background:var(--red);border-color:var(--red);color:white;}
+.category-chips{display:flex;flex-wrap:wrap;gap:8px;}
+
+/* ── DAILY CHALLENGE ── */
+#screen-daily{min-height:100vh;}
+.dc-topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:14px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;position:sticky;top:0;z-index:10;}
+.dc-title{font-family:'Bebas Neue',sans-serif;font-size:1.5rem;letter-spacing:0.06em;background:linear-gradient(90deg,var(--gold),var(--red));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.dc-body{max-width:700px;margin:0 auto;padding:24px 20px;}
+.dc-info-card{background:var(--surface2);border:1px solid rgba(245,197,24,0.25);border-radius:12px;padding:20px 24px;margin-bottom:24px;}
+.dc-info-title{font-family:'Bebas Neue',sans-serif;font-size:1.2rem;letter-spacing:0.06em;color:var(--gold);margin-bottom:6px;}
+.dc-info-desc{font-size:0.85rem;color:var(--muted);line-height:1.6;}
+/* Queue: items waiting to be ranked */
+.dc-queue{display:flex;flex-direction:column;gap:10px;margin-bottom:24px;}
+.dc-queue-item{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 18px;display:flex;align-items:center;justify-content:space-between;gap:12px;animation:cardIn 0.25s ease both;}
+.dc-queue-item.active{border-color:var(--red);background:rgba(232,0,45,0.05);}
+.dc-queue-item-name{font-size:0.92rem;font-weight:500;flex:1;}
+.dc-queue-item-sub{font-size:0.72rem;color:var(--muted);}
+/* Rank picker for daily */
+.dc-rank-row{display:flex;gap:8px;flex-wrap:wrap;}
+.dc-rank-btn{background:var(--surface3);border:1px solid var(--border);color:var(--text);width:44px;height:44px;border-radius:8px;font-family:'Bebas Neue',sans-serif;font-size:1.3rem;cursor:pointer;transition:all 0.15s;display:flex;align-items:center;justify-content:center;}
+.dc-rank-btn:hover:not(.taken){background:var(--red);border-color:var(--red);transform:translateY(-2px);}
+.dc-rank-btn.taken{opacity:0.2;cursor:not-allowed;}
+/* Ranked list (right panel) */
+.dc-ranked-list{display:flex;flex-direction:column;gap:6px;}
+.dc-ranked-slot{display:flex;align-items:center;gap:10px;padding:9px 14px;border-radius:8px;font-size:0.85rem;border:1px solid var(--border);background:var(--surface2);animation:popIn 0.2s ease both;}
+.dc-ranked-slot.empty{opacity:0.3;border-style:dashed;}
+.dc-slot-num{font-family:'Bebas Neue',sans-serif;font-size:1.2rem;width:24px;text-align:center;color:var(--muted);}
+.dc-slot-num.r1{color:var(--gold)}.dc-slot-num.r2{color:#c0c0c0}.dc-slot-num.r3{color:#cd7f32}
+
+/* Reveal screen for daily */
+.dc-reveal-item{background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:16px 20px;margin-bottom:12px;animation:fadeIn 0.3s ease both;}
+.dc-reveal-item.correct{border-color:var(--green);background:rgba(34,197,94,0.06);}
+.dc-reveal-item.off{border-color:rgba(245,197,24,0.3);}
+.dc-reveal-item.wrong{border-color:rgba(232,0,45,0.3);}
+.dc-grade-badge{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;letter-spacing:0.05em;width:32px;height:32px;border-radius:6px;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+
+/* Score screen */
+.dc-score-ring{width:160px;height:160px;border-radius:50%;border:6px solid var(--border);display:flex;flex-direction:column;align-items:center;justify-content:center;margin:0 auto 20px;position:relative;}
+.dc-score-num{font-family:'Bebas Neue',sans-serif;font-size:3.5rem;line-height:1;color:var(--gold);}
+.dc-score-den{font-size:0.72rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);}
+
+/* ── RANKING (multiplayer) ── */
+#screen-ranking{min-height:100vh;display:flex;flex-direction:column;}
+.ranking-topbar{background:var(--surface);border-bottom:1px solid var(--border);padding:12px 20px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;position:sticky;top:0;z-index:10;}
+.round-info{font-size:0.8rem;color:var(--muted);letter-spacing:0.1em;text-transform:uppercase;}
+.round-category{font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:0.05em;color:var(--gold);}
+.timer-ring{position:relative;width:56px;height:56px;flex-shrink:0;}
+.timer-ring svg{transform:rotate(-90deg);}
+.timer-ring-track{fill:none;stroke:var(--border);stroke-width:4;}
+.timer-ring-fill{fill:none;stroke:var(--red);stroke-width:4;stroke-dasharray:138.2;stroke-dashoffset:0;transition:stroke-dashoffset 1s linear,stroke 0.5s;stroke-linecap:round;}
+.timer-num{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font-family:'Bebas Neue',sans-serif;font-size:1.1rem;}
+.ranking-main{flex:1;display:flex;height:calc(100vh - 72px);}
+.ranking-left{flex:1;padding:24px;overflow-y:auto;display:flex;flex-direction:column;gap:18px;}
+.ranking-right{width:280px;border-left:1px solid var(--border);display:flex;flex-direction:column;overflow:hidden;}
+.item-card{background:var(--surface);border:1px solid var(--border);border-radius:14px;width:100%;padding:28px;position:relative;overflow:hidden;}
+.item-card::before{content:'';position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--red),var(--gold));}
+.item-card-eyebrow{font-size:0.68rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--red);margin-bottom:8px;font-weight:600;}
+.item-card-name{font-family:'Bebas Neue',sans-serif;font-size:clamp(1.6rem,4vw,2.6rem);letter-spacing:0.04em;line-height:1.1;}
+.rank-picker{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;width:100%;}
+.rank-btn{background:var(--surface2);border:1px solid var(--border);color:var(--text);padding:16px 8px;border-radius:8px;font-family:'Bebas Neue',sans-serif;font-size:1.5rem;cursor:pointer;transition:all 0.15s;text-align:center;}
+.rank-btn:hover:not(.taken){background:var(--red);border-color:var(--red);transform:translateY(-2px);box-shadow:0 4px 12px rgba(232,0,45,0.3);}
+.rank-btn.taken{opacity:0.22;cursor:not-allowed;background:var(--surface3);}
+.all-ranked-msg{text-align:center;padding:28px;background:rgba(34,197,94,0.07);border:1px solid rgba(34,197,94,0.3);border-radius:12px;width:100%;}
+.all-ranked-msg .big{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--green);letter-spacing:0.08em;}
+.summary-header{padding:12px 16px;border-bottom:1px solid var(--border);font-size:0.75rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);display:flex;justify-content:space-between;align-items:center;}
+.ranked-summary{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:5px;}
+.ranked-item{display:flex;align-items:center;gap:8px;padding:8px 10px;background:var(--surface2);border:1px solid var(--border);border-radius:7px;font-size:0.8rem;animation:popIn 0.22s cubic-bezier(0.34,1.56,0.64,1) both;}
+.ranked-item-num{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:var(--red);width:22px;flex-shrink:0;text-align:center;}
+.ranked-item-num.r1{color:var(--gold)}.ranked-item-num.r2{color:#c0c0c0}.ranked-item-num.r3{color:#cd7f32}
+.ranked-ph{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px dashed var(--border);border-radius:7px;opacity:0.35;}
+.ranked-ph-num{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:var(--muted);width:22px;text-align:center;}
+.ranked-ph-text{font-size:0.78rem;color:var(--muted);font-style:italic;}
+.chat-area{border-top:1px solid var(--border);display:flex;flex-direction:column;max-height:220px;}
+.chat-header-sm{padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.72rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px;}
+.chat-messages{flex:1;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:5px;font-size:0.82rem;}
+.chat-msg{line-height:1.5;}.chat-msg .sender{font-weight:600;font-size:0.76rem;}
+.chat-msg.system{color:var(--muted);font-style:italic;font-size:0.74rem;text-align:center;}
+.chat-msg.system.event{color:var(--gold);font-style:normal;background:rgba(245,197,24,0.06);border-radius:4px;padding:3px 8px;}
+.chat-input-row{display:flex;gap:6px;padding:8px 10px;}
+.chat-input{flex:1;background:var(--surface3);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;font-family:'DM Sans',sans-serif;font-size:0.82rem;outline:none;}
+.chat-input:focus{border-color:var(--muted);}
+.chat-send{background:var(--surface3);border:1px solid var(--border);color:var(--text);padding:7px 10px;border-radius:6px;cursor:pointer;}
+.chat-send:hover{background:var(--surface2);}
+
+/* ── WAITING ── */
+#screen-waiting{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:40px 20px;text-align:center;}
+.waiting-title{font-family:'Bebas Neue',sans-serif;font-size:2.5rem;letter-spacing:0.08em;color:var(--gold);margin-bottom:12px;}
+.players-status{display:flex;flex-wrap:wrap;gap:10px;justify-content:center;margin-top:28px;max-width:500px;}
+.player-chip{padding:8px 16px;border-radius:100px;font-size:0.85rem;border:1px solid var(--border);background:var(--surface2);color:var(--muted);display:flex;align-items:center;gap:6px;}
+.player-chip.done{border-color:var(--green);color:var(--green);background:rgba(34,197,94,0.06);}
+
+/* ── RESULTS ── */
+#screen-results{min-height:100vh;padding-bottom:60px;}
+.prog-wrap{background:var(--surface3);border-radius:100px;height:4px;overflow:hidden;}
+.prog-fill{height:100%;background:var(--red);border-radius:100px;transition:width 0.4s;}
+.result-item{display:flex;align-items:flex-start;gap:10px;padding:10px 16px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:0.88rem;line-height:1.4;}
+.result-rank{font-family:'Bebas Neue',sans-serif;font-size:1.1rem;color:var(--muted);width:24px;flex-shrink:0;}
+.result-rank.r1{color:var(--gold)}.result-rank.r2{color:#c0c0c0}.result-rank.r3{color:#cd7f32}
+
+/* ── LEADERBOARD ── */
+#screen-leaderboard{min-height:100vh;padding:32px 20px;max-width:640px;margin:0 auto;}
+#screen-roundscores{min-height:100vh;padding:32px 20px;max-width:640px;margin:0 auto;}
+.lb-title{font-family:'Bebas Neue',sans-serif;font-size:3rem;letter-spacing:0.08em;text-align:center;background:linear-gradient(135deg,var(--gold),var(--red));-webkit-background-clip:text;-webkit-text-fill-color:transparent;background-clip:text;}
+.lb-list{display:grid;gap:10px;margin-top:24px;}
+.lb-item{display:flex;align-items:center;gap:14px;background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:16px 20px;animation:slideUp 0.4s ease both;}
+.lb-item.top1{border-color:var(--gold);background:rgba(245,197,24,0.05)}.lb-item.top2{border-color:#888}.lb-item.top3{border-color:#cd7f32}
+.lb-rank{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--muted);width:36px;text-align:center;flex-shrink:0;}
+.lb-rank.r1{color:var(--gold)}.lb-rank.r2{color:#c0c0c0}.lb-rank.r3{color:#cd7f32}
+.lb-name{flex:1;font-size:1.1rem;font-weight:600;}
+.lb-score{font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--gold);}
+.lb-score-lbl{font-size:0.72rem;color:var(--muted);}
+
+@media(max-width:680px){
+  .ranking-main{flex-direction:column;height:auto}
+  .ranking-right{width:100%;border-left:none;border-top:1px solid var(--border);height:280px}
+  .settings-grid{grid-template-columns:1fr}
+  .dc-rank-row{gap:6px}.dc-rank-btn{width:38px;height:38px;font-size:1.1rem}
+}
+</style>
+</head>
+<body>
+
+<!-- LANDING -->
+<div id="screen-landing" class="screen active">
+  <div class="landing-filmstrip"></div>
+  <div class="star-cards" id="star-cards-container"></div>
+  <div class="film-holes" id="film-holes"></div>
+  <div class="landing-hero">
+    <div class="landing-eyebrow"><span class="eyebrow-dot"></span>Tamil Movie Ranking Game</div>
+    <div class="landing-title">KollyMaja</div>
+    <div class="landing-title-sub">Rank · Reveal · Roast</div>
+    <div class="landing-ticker">
+      <div class="ticker-track">
+        <span class="ticker-item hot">🎬 Actors</span><span class="ticker-item">🎤 Songs</span>
+        <span class="ticker-item hot">🎭 Dialogues</span><span class="ticker-item">🎵 Music Directors</span>
+        <span class="ticker-item hot">👸 Actresses</span><span class="ticker-item">🎪 Comedians</span>
+        <span class="ticker-item hot">🎥 Directors</span><span class="ticker-item">🎭 Characters</span><span class="ticker-item hot">🍿 Movies</span>
+        <span class="ticker-item hot">🎬 Actors</span><span class="ticker-item">🎤 Songs</span>
+        <span class="ticker-item hot">🎭 Dialogues</span><span class="ticker-item">🎵 Music Directors</span>
+        <span class="ticker-item hot">👸 Actresses</span><span class="ticker-item">🎪 Comedians</span>
+        <span class="ticker-item hot">🎥 Directors</span><span class="ticker-item">🎭 Characters</span><span class="ticker-item hot">🍿 Movies</span>
+      </div>
+    </div>
+    <p class="landing-desc">Rank 10 Tamil cinema items each round. See how your crew feels — or take on today's Daily Challenge solo!</p>
+    <div class="landing-actions">
+      <button class="btn-landing-primary" onclick="openModal('create')">🎬 Create Room</button>
+      <button class="btn-landing-ghost" onclick="openModal('join')">🔗 Join Room</button>
+    </div>
+    <!-- Daily Challenge entry -->
+    <div class="daily-pill" onclick="startDailyChallenge()">
+      <div class="daily-pill-icon">🌟</div>
+      <div class="daily-pill-text">
+        <div class="daily-pill-title">Daily Challenge</div>
+        <div class="daily-pill-sub" id="dc-pill-sub">Loading today's challenge…</div>
+      </div>
+      <span style="font-size:1.2rem;color:var(--muted)">→</span>
+    </div>
+  </div>
+</div>
+
+<!-- LOBBY -->
+<div id="screen-lobby" class="screen">
+  <div style="max-width:800px;margin:0 auto;padding:32px 20px">
+    <div class="lobby-header">
+      <div><div class="logo" style="font-size:2rem">KollyMaja</div><div id="lobby-sub" class="logo-sub"></div></div>
+      <div class="room-code" onclick="copyCode()" title="Click to copy">
+        <div class="room-code-label">Room Code · click to copy</div>
+        <div class="room-code-value" id="lobby-code">—</div>
+      </div>
+    </div>
+    <div id="lobby-players" class="players-grid"></div>
+    <div id="host-settings" style="display:none">
+      <div class="setting-label" style="margin-bottom:12px">⚙️ Game Settings</div>
+      <div class="settings-grid">
+        <div class="setting-card"><div class="setting-label">Rounds</div><div class="select-wrap"><select id="rounds-sel" class="input-field" onchange="updateSettings()"><option value="3">3 Rounds</option><option value="4">4 Rounds</option><option value="5" selected>5 Rounds</option><option value="6">6 Rounds</option><option value="7">7 Rounds</option><option value="8">8 Rounds</option><option value="9">9 Rounds</option></select></div></div>
+        <div class="setting-card"><div class="setting-label">Time per Round</div><div class="select-wrap"><select id="time-sel" class="input-field" onchange="updateSettings()"><option value="45">45 sec</option><option value="60" selected>60 sec</option><option value="90">90 sec</option><option value="120">2 min</option></select></div></div>
+      </div>
+      <div class="setting-card" style="margin-bottom:20px"><div class="setting-label" style="margin-bottom:12px">Categories</div><div class="category-chips" id="cat-chips"></div></div>
+      <button class="btn btn-gold" onclick="startGame()">▶ Start Game</button>
+    </div>
+    <div id="guest-wait" style="display:none"><div class="setting-card"><div style="color:var(--muted);font-size:0.9rem">⏳ Waiting for host to start…</div></div></div>
+    <div style="margin-top:24px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;overflow:hidden">
+      <div style="padding:10px 14px;border-bottom:1px solid var(--border);font-size:0.72rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);display:flex;align-items:center;gap:6px"><span class="online-dot"></span> Chat</div>
+      <div class="chat-messages" id="lobby-chat" style="height:120px;padding:10px 12px"></div>
+      <div class="chat-input-row"><input class="chat-input" id="lobby-chat-inp" placeholder="Chat…" onkeydown="if(event.key==='Enter')sendChat('lobby-chat-inp')"><button class="chat-send" onclick="sendChat('lobby-chat-inp')">➤</button></div>
+    </div>
+  </div>
+</div>
+
+<!-- ══════════════════════════════════════════ -->
+<!-- DAILY CHALLENGE                           -->
+<!-- ══════════════════════════════════════════ -->
+<div id="screen-daily" class="screen">
+  <div class="dc-topbar">
+    <div>
+      <div class="dc-title">🌟 Daily Challenge</div>
+      <div style="font-size:0.7rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted)" id="dc-topbar-cat">Actors</div>
+    </div>
+    <button class="btn btn-ghost btn-sm" onclick="goHome()">← Home</button>
+  </div>
+
+  <!-- PHASE 1: Ranking -->
+  <div id="dc-phase-rank" class="dc-body">
+    <div class="dc-info-card">
+      <div class="dc-info-title" id="dc-rank-title">Rank these 10 Actors</div>
+      <div class="dc-info-desc">Tap a rank (1 = best, 10 = least important). Items are shown one at a time. No time limit — take your time! Your score is based on how well your ranking matches the true canonical order.</div>
+    </div>
+    <!-- Current item -->
+    <div id="dc-current-item" style="background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:24px;margin-bottom:20px;position:relative;overflow:hidden">
+      <div style="position:absolute;top:0;left:0;right:0;height:3px;background:linear-gradient(90deg,var(--red),var(--gold))"></div>
+      <div style="font-size:0.68rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--red);margin-bottom:8px;font-weight:600" id="dc-item-counter">Item 1 of 10</div>
+      <div style="font-family:'Bebas Neue',sans-serif;font-size:clamp(1.8rem,5vw,3rem);letter-spacing:0.04em;line-height:1.1" id="dc-item-name">—</div>
+      <div style="font-size:0.75rem;color:var(--muted);margin-top:8px" id="dc-item-sub"></div>
+    </div>
+    <div style="font-size:0.72rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Assign a rank — locked once set 🔒</div>
+    <div class="dc-rank-row" id="dc-rank-btns"></div>
+    <!-- Mini ranked list -->
+    <div style="margin-top:24px">
+      <div style="font-size:0.72rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Your ranking so far</div>
+      <div class="dc-ranked-list" id="dc-ranked-list"></div>
+    </div>
+  </div>
+
+  <!-- PHASE 2: One-by-one reveal + scoring -->
+  <div id="dc-phase-reveal" class="dc-body" style="display:none">
+    <div class="dc-info-card" style="margin-bottom:20px">
+      <div class="dc-info-title">Reveal Time! 🎬</div>
+      <div class="dc-info-desc">Each item is revealed one by one with the correct rank and your score for it. Tap <strong>Next →</strong> to see the next item.</div>
+    </div>
+    <div id="dc-reveal-list"></div>
+    <div style="text-align:center;margin-top:20px">
+      <button class="btn btn-primary" id="dc-next-btn" onclick="dcRevealNext()">Next Item →</button>
+    </div>
+  </div>
+
+  <!-- PHASE 3: Final score -->
+  <div id="dc-phase-score" class="dc-body" style="display:none;text-align:center;padding-top:40px;padding-bottom:60px">
+    <div style="font-size:0.72rem;letter-spacing:0.3em;text-transform:uppercase;color:var(--muted);margin-bottom:16px">Your Score</div>
+    <div class="dc-score-ring" id="dc-score-ring">
+      <div class="dc-score-num" id="dc-score-num">—</div>
+      <div class="dc-score-den">out of 100</div>
+    </div>
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:2rem;letter-spacing:0.06em;margin-bottom:8px" id="dc-score-grade-msg">—</div>
+    <div style="color:var(--muted);font-size:0.88rem;max-width:380px;margin:0 auto 32px" id="dc-score-desc"></div>
+    <!-- Breakdown table -->
+    <div style="max-width:560px;margin:0 auto 32px;text-align:left">
+      <div style="font-size:0.72rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Full Breakdown</div>
+      <div id="dc-score-breakdown" style="display:flex;flex-direction:column;gap:6px"></div>
+    </div>
+    <div style="font-size:0.78rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">The Correct Order</div>
+    <div id="dc-correct-order" style="max-width:560px;margin:0 auto 40px;display:flex;flex-direction:column;gap:6px;text-align:left"></div>
+    <div style="display:flex;gap:12px;justify-content:center;flex-wrap:wrap">
+      <button class="btn btn-gold" onclick="startDailyChallenge()">🔄 Try Again</button>
+      <button class="btn btn-ghost" onclick="goHome()">🏠 Home</button>
+    </div>
+  </div>
+</div>
+
+<!-- RANKING (multiplayer) -->
+<div id="screen-ranking" class="screen">
+  <div class="ranking-topbar">
+    <div><div class="round-info" id="rnd-lbl">Round 1 of 5</div><div class="round-category" id="rnd-cat">Tamil Actors</div></div>
+    <div class="timer-ring"><svg width="56" height="56" viewBox="0 0 56 56"><circle class="timer-ring-track" cx="28" cy="28" r="22"/><circle class="timer-ring-fill" id="tr-fill" cx="28" cy="28" r="22"/></svg><div class="timer-num" id="tr-num">60</div></div>
+    <span class="tag tag-gold" id="prog-tag">0 / 10</span>
+  </div>
+  <div class="ranking-main">
+    <div class="ranking-left" id="ranking-left"></div>
+    <div class="ranking-right">
+      <div class="summary-header"><span>Your Ranking</span><span class="tag tag-gold" id="sum-tag">0/10</span></div>
+      <div class="ranked-summary" id="ranked-summary"></div>
+      <div class="chat-area">
+        <div class="chat-header-sm"><span class="online-dot"></span> Chat</div>
+        <div class="chat-messages" id="chat-msgs" style="height:100px"></div>
+        <div class="chat-input-row"><input class="chat-input" id="chat-inp" placeholder="Chat…" onkeydown="if(event.key==='Enter')sendChat('chat-inp')"><button class="chat-send" onclick="sendChat('chat-inp')">➤</button></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- WAITING -->
+<div id="screen-waiting" class="screen">
+  <div class="tag tag-green" style="margin-bottom:16px">✓ Submitted!</div>
+  <div class="waiting-title">Waiting for others…</div>
+  <p style="color:var(--muted);font-size:0.9rem">Results reveal once everyone submits or time runs out.</p>
+  <div class="players-status" id="wait-players"></div>
+</div>
+
+<!-- RESULTS (multiplayer) -->
+<div id="screen-results" class="screen">
+  <div class="ranking-topbar" style="position:sticky;top:0;z-index:10">
+    <div><div class="round-info" id="res-rnd">Round 1 of 5</div><div class="round-category" id="res-cat">Tamil Actors</div></div>
+    <span class="tag tag-gold" id="res-player-counter">Player 1 of 4</span>
+  </div>
+  <div class="prog-wrap" style="margin:0"><div class="prog-fill" id="res-prog"></div></div>
+  <div style="padding:20px;max-width:700px;margin:0 auto">
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:14px 20px;margin-bottom:20px;display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:12px">
+      <div style="font-size:1rem;font-weight:600" id="res-whose-name">Player's Ranking</div>
+      <div id="res-own-tag"></div>
+    </div>
+    <div id="res-single-list" style="display:flex;flex-direction:column;gap:8px;margin-bottom:24px"></div>
+    <div id="res-vote-area" style="background:var(--surface2);border:1px solid var(--border);border-radius:10px;padding:20px;margin-bottom:20px">
+      <div style="font-size:0.78rem;letter-spacing:0.15em;text-transform:uppercase;color:var(--muted);margin-bottom:12px">Rate this ranking</div>
+      <div style="display:flex;align-items:center;gap:12px">
+        <span style="font-size:0.8rem;color:var(--muted)">1</span>
+        <input type="range" min="1" max="10" value="5" id="res-slider" style="flex:1;accent-color:var(--red);cursor:pointer;height:6px" oninput="document.getElementById('res-slider-val').textContent=this.value">
+        <span style="font-size:0.8rem;color:var(--muted)">10</span>
+        <span id="res-slider-val" style="font-family:'Bebas Neue',sans-serif;font-size:2rem;color:var(--gold);min-width:32px;text-align:center;line-height:1">5</span>
+      </div>
+      <div style="text-align:center;margin-top:16px">
+        <button class="btn btn-gold" style="font-size:1rem;padding:14px 48px" id="res-vote-btn" onclick="submitVote()">Submit Score →</button>
+      </div>
+    </div>
+    <div id="res-skip-area" style="display:none;text-align:center;padding:28px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:20px">
+      <div style="font-size:2.5rem;margin-bottom:8px">🙈</div>
+      <div style="color:var(--muted);font-size:0.9rem">This is your ranking — you can't vote on your own list!</div>
+      <div style="margin-top:12px;color:var(--muted);font-size:0.82rem">Waiting for others to vote…</div>
+      <div id="skip-vote-chips" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:12px"></div>
+    </div>
+    <div id="res-voted-area" style="display:none;text-align:center;padding:28px;background:var(--surface2);border:1px solid var(--border);border-radius:10px;margin-bottom:20px">
+      <div class="tag tag-green" style="font-size:0.82rem;padding:10px 20px;margin-bottom:12px">✓ Score submitted!</div>
+      <div style="color:var(--muted);font-size:0.85rem;margin-bottom:12px">Waiting for others…</div>
+      <div id="res-vote-chips" style="display:flex;flex-wrap:wrap;gap:8px;justify-content:center"></div>
+    </div>
+  </div>
+</div>
+
+<!-- ROUND SCORES -->
+<div id="screen-roundscores" class="screen">
+  <div style="text-align:center;padding:40px 20px 8px">
+    <div class="logo-sub">Round Over</div>
+    <div class="lb-title" id="rs-title">Round Scores</div>
+    <div style="margin:8px 0"><span class="tag tag-gold" id="rs-info"></span></div>
+  </div>
+  <div class="lb-list" id="rs-list" style="max-width:640px;margin:0 auto;padding:0 20px"></div>
+  <div style="text-align:center;margin-top:24px;color:var(--muted);font-size:0.88rem;padding-bottom:40px" id="rs-next-msg"></div>
+</div>
+
+<!-- LEADERBOARD -->
+<div id="screen-leaderboard" class="screen">
+  <div style="text-align:center;padding:32px 20px 8px">
+    <div class="logo-sub">Game Over</div>
+    <div class="lb-title">Final Scores</div>
+    <div style="margin:8px 0"><span class="tag tag-red" id="lb-info"></span></div>
+  </div>
+  <div class="lb-list" id="lb-list" style="max-width:640px;margin:0 auto;padding:0 20px"></div>
+  <div style="text-align:center;margin-top:32px;padding-bottom:40px">
+    <button class="btn btn-ghost" onclick="goHome()">🏠 Home</button>
+  </div>
+</div>
+
+<!-- MODALS -->
+<div class="modal-overlay" id="modal-create"><div class="modal">
+  <div class="modal-title">Create Room</div>
+  <div class="form-group"><label class="form-label">Your Name</label><input class="input-field" id="cr-name" placeholder="e.g. Maran" maxlength="20"></div>
+  <div class="error-msg" id="cr-err"></div>
+  <div style="display:flex;gap:10px;margin-top:24px"><button class="btn btn-primary" style="flex:1" onclick="createRoom()">Create</button><button class="btn btn-ghost" onclick="closeModal('create')">Cancel</button></div>
+</div></div>
+<div class="modal-overlay" id="modal-join"><div class="modal">
+  <div class="modal-title">Join Room</div>
+  <div class="form-group"><label class="form-label">Your Name</label><input class="input-field" id="jo-name" placeholder="e.g. Priya" maxlength="20"></div>
+  <div class="form-group"><label class="form-label">Room Code</label><input class="input-field" id="jo-code" placeholder="4-letter code" maxlength="6" style="text-transform:uppercase;letter-spacing:0.15em;font-family:'Bebas Neue',sans-serif;font-size:1.3rem"></div>
+  <div class="error-msg" id="jo-err"></div>
+  <div style="display:flex;gap:10px;margin-top:24px"><button class="btn btn-primary" style="flex:1" onclick="joinRoom()">Join</button><button class="btn btn-ghost" onclick="closeModal('join')">Cancel</button></div>
+</div></div>
+
+<script>
+// ─────────────────────────────────────────────
+// LANDING DECOR
+// ─────────────────────────────────────────────
+(function(){
+  const stars=[
+    {name:"Rajinikanth",role:"Actor",emoji:"🌟",color:"#f5c518"},
+    {name:"Kamal Haasan",role:"Actor",emoji:"🎭",color:"#e8002d"},
+    {name:"A.R. Rahman",role:"Composer",emoji:"🎵",color:"#22c55e"},
+    {name:"Vijay",role:"Actor",emoji:"🔥",color:"#f97316"},
+    {name:"Mani Ratnam",role:"Director",emoji:"🎬",color:"#3b82f6"},
+    {name:"Nayanthara",role:"Actress",emoji:"💫",color:"#a855f7"},
+    {name:"Ilaiyaraaja",role:"Composer",emoji:"🎼",color:"#f5c518"},
+    {name:"Ajith Kumar",role:"Actor",emoji:"⚡",color:"#e8002d"},
+    {name:"Sai Pallavi",role:"Actress",emoji:"🌸",color:"#ec4899"},
+    {name:"Dhanush",role:"Actor",emoji:"🎯",color:"#06b6d4"}
+  ];
+  const c=document.getElementById('star-cards-container');
+  stars.forEach((s,i)=>{const d=document.createElement('div');d.className='star-card';d.style.setProperty('--r',`${(i%2===0?-1:1)*(3+(i%5)*2)}deg`);d.innerHTML=`<div class="star-card-face" style="background:${s.color}18;color:${s.color}">${s.emoji}</div><div class="star-card-name">${s.name}</div><div class="star-card-role">${s.role}</div>`;c.appendChild(d);});
+  const h=document.getElementById('film-holes');for(let i=0;i<20;i++){const d=document.createElement('div');d.className='film-hole';h.appendChild(d);}
+})();
+
+// ─────────────────────────────────────────────
+// SOCKET + MULTIPLAYER STATE
+// ─────────────────────────────────────────────
+const socket = io();
+const AC=['#e8002d','#f5c518','#22c55e','#3b82f6','#a855f7','#f97316','#06b6d4','#ec4899','#84cc16','#14b8a6'];
+const AE=['🎬','🎭','🎤','🌟','🎵','🍿','🎯','🔥','💫','🎪'];
+const colOf=id=>{let h=0;for(const c of id)h=(h*31+c.charCodeAt(0))%AC.length;return AC[Math.abs(h)%AC.length];};
+const emOf=id=>{let h=0;for(const c of id)h=(h*17+c.charCodeAt(0))%AE.length;return AE[Math.abs(h)%AE.length];};
+const show=id=>{document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));document.getElementById('screen-'+id)?.classList.add('active');};
+const CATS=[{id:'actors',label:'Actors'},{id:'actresses',label:'Actresses'},{id:'movies',label:'Movies'},{id:'directors',label:'Directors'},{id:'songs',label:'Songs'},{id:'comedians',label:'Comedians'},{id:'music_directors',label:'Music & Voice'},{id:'characters',label:'Characters'},{id:'dialogues',label:'Dialogues'}];
+
+let G={playerId:'',roomCode:'',isHost:false,players:[],settings:{rounds:5,timePerRound:60,selectedCats:['actors','movies','songs']},round:0,totalRounds:5,cat:'',items:[],idx:0,rankMap:{},taken:new Set(),submitted:false,timePerRound:60,currentTargetId:'',myVotedThisSlot:false};
+
+// ─────────────────────────────────────────────
+// DAILY CHALLENGE STATE
+// ─────────────────────────────────────────────
+let DC = {
+  cat:'', catLabel:'', items:[],
+  userRanking: new Array(10).fill(null), // dc-ranking[rank-1] = item
+  taken: new Set(),   // ranks already assigned
+  itemQueue: [],      // items not yet ranked (in order shown)
+  currentIdx: 0,      // which item in queue we're showing
+  revealIdx: 0,       // reveal phase: which breakdown item
+  breakdown: [],
+  correctOrder: [],
+  total: 0
+};
+
+// Load daily challenge info on page load
+socket.on('connect', () => {
+  socket.emit('getDailyChallenge', {}, data => {
+    DC.cat = data.cat; DC.catLabel = data.catLabel; DC.items = data.items;
+    const sub = document.getElementById('dc-pill-sub');
+    if(sub) sub.textContent = `Today: ${data.catLabel} · 10 items`;
+  });
+});
+
+function startDailyChallenge() {
+  // Reset DC state
+  DC.userRanking = new Array(10).fill(null);
+  DC.taken = new Set();
+  DC.itemQueue = [...DC.items]; // all 10 items shown one at a time
+  DC.currentIdx = 0;
+  DC.revealIdx = 0;
+  DC.breakdown = []; DC.correctOrder = []; DC.total = 0;
+
+  // Set up UI
+  document.getElementById('dc-topbar-cat').textContent = DC.catLabel;
+  document.getElementById('dc-rank-title').textContent = `Rank these 10 ${DC.catLabel}`;
+
+  // Build ranked list placeholders
+  buildDCPlaceholders();
+
+  // Show first item
+  dcShowItem();
+  // Hide reveal/score panels
+  document.getElementById('dc-phase-rank').style.display = 'block';
+  document.getElementById('dc-phase-reveal').style.display = 'none';
+  document.getElementById('dc-phase-score').style.display = 'none';
+  show('daily');
+}
+
+function buildDCPlaceholders() {
+  const el = document.getElementById('dc-ranked-list'); el.innerHTML = '';
+  for(let i=1;i<=10;i++){
+    const d=document.createElement('div');
+    d.className='dc-ranked-slot empty';d.id='dc-slot-'+i;
+    const c=i===1?'r1':i===2?'r2':i===3?'r3':'';
+    d.innerHTML=`<div class="dc-slot-num ${c}">${i}</div><div style="color:var(--muted);font-size:0.8rem;font-style:italic">Empty</div>`;
+    el.appendChild(d);
+  }
+}
+
+function dcShowItem() {
+  if(DC.currentIdx >= DC.itemQueue.length) {
+    // All items ranked — submit
+    dcSubmitRanking();
+    return;
+  }
+  const item = DC.itemQueue[DC.currentIdx];
+  // Display name split
+  let displayName = item, displaySub = '';
+  if(item.includes('–')){ const p=item.split('–');displayName=p[0].trim();displaySub=p.slice(1).join('–').trim(); }
+
+  document.getElementById('dc-item-counter').textContent = `Item ${DC.currentIdx+1} of ${DC.itemQueue.length}`;
+  document.getElementById('dc-item-name').textContent = displayName;
+  document.getElementById('dc-item-sub').textContent = displaySub;
+
+  // Build rank buttons
+  const el = document.getElementById('dc-rank-btns'); el.innerHTML = '';
+  for(let r=1;r<=10;r++){
+    const btn=document.createElement('button');
+    btn.className='dc-rank-btn'+(DC.taken.has(r)?' taken':'');
+    btn.textContent=r;
+    if(!DC.taken.has(r)) btn.onclick=()=>dcAssignRank(r);
+    el.appendChild(btn);
+  }
+}
+
+function dcAssignRank(rank) {
+  if(DC.taken.has(rank)) return;
+  const item = DC.itemQueue[DC.currentIdx];
+  DC.userRanking[rank-1] = item;
+  DC.taken.add(rank);
+  // Update slot
+  const slot=document.getElementById('dc-slot-'+rank);
+  if(slot){
+    slot.classList.remove('empty');
+    const c=rank===1?'r1':rank===2?'r2':rank===3?'r3':'';
+    let dn=item; if(item.includes('–'))dn=item.split('–')[0].trim();
+    slot.innerHTML=`<div class="dc-slot-num ${c}">${rank}</div><div style="font-size:0.82rem">${dn}</div>`;
+  }
+  DC.currentIdx++;
+  setTimeout(dcShowItem, 80);
+}
+
+function dcSubmitRanking() {
+  document.getElementById('dc-phase-rank').style.display = 'none';
+  document.getElementById('dc-phase-reveal').style.display = 'block';
+  document.getElementById('dc-reveal-list').innerHTML = '';
+  DC.revealIdx = 0;
+
+  // Ask server to score
+  socket.emit('submitDailyChallenge', {
+    cat: DC.cat,
+    items: DC.items,
+    userRanking: DC.userRanking
+  }, result => {
+    DC.breakdown   = result.breakdown;
+    DC.correctOrder= result.correctOrder;
+    DC.total       = result.total;
+    // Show first reveal item
+    document.getElementById('dc-next-btn').textContent = 'Next Item →';
+    dcRevealNext();
+  });
+}
+
+function dcRevealNext() {
+  const breakdown = DC.breakdown;
+  if(DC.revealIdx >= breakdown.length) {
+    // All revealed — show score
+    showDCScore();
+    return;
+  }
+  const item = breakdown[DC.revealIdx];
+  DC.revealIdx++;
+
+  // Determine colour
+  const cls = item.pts >= 9 ? 'correct' : item.pts >= 6 ? 'off' : 'wrong';
+  const gradeColor = {A:'#f5c518',B:'#22c55e',C:'#3b82f6',D:'#a855f7',E:'#f97316',F:'#06b6d4',G:'#ec4899',H:'#84cc16',I:'#e8002d',J:'#8884a0'}[item.grade] || '#888';
+  let dn=item.item; if(item.item.includes('–'))dn=item.item.split('–')[0].trim();
+
+  const d=document.createElement('div');
+  d.className=`dc-reveal-item ${cls}`;
+  d.style.animationDelay='0s';
+  d.innerHTML=`
+    <div style="display:flex;align-items:center;gap:12px;margin-bottom:8px">
+      <div class="dc-grade-badge" style="background:${gradeColor}22;color:${gradeColor}">
+        ${item.grade}<span style="font-size:0.65rem">${item.gradeRank}</span>
+      </div>
+      <div style="flex:1">
+        <div style="font-weight:600;font-size:0.92rem">${dn}</div>
+        <div style="font-size:0.72rem;color:var(--muted);margin-top:2px">Grade ${item.grade} · canonical rank ${item.gradeRank} in its tier</div>
+      </div>
+      <div style="text-align:right;flex-shrink:0">
+        <div style="font-family:'Bebas Neue',sans-serif;font-size:1.8rem;color:${item.pts>=8?'var(--green)':item.pts>=5?'var(--gold)':'var(--red)'};">${item.pts}</div>
+        <div style="font-size:0.65rem;color:var(--muted)">/ 10 pts</div>
+      </div>
+    </div>
+    <div style="display:flex;gap:16px;font-size:0.78rem;color:var(--muted)">
+      <span>You ranked it: <strong style="color:var(--text)">#${item.userPos}</strong></span>
+      <span>Correct rank: <strong style="color:var(--gold)">#${item.correctPos}</strong></span>
+      <span>Difference: <strong style="color:${item.diff===0?'var(--green)':item.diff<=2?'var(--gold)':'var(--red)'}">${item.diff===0?'✓ Perfect':'+'+item.diff}</strong></span>
+    </div>
+  `;
+  document.getElementById('dc-reveal-list').appendChild(d);
+  d.scrollIntoView({behavior:'smooth',block:'nearest'});
+
+  // Update button
+  const btn=document.getElementById('dc-next-btn');
+  if(DC.revealIdx >= breakdown.length) btn.textContent='See My Score 🏆';
+  else btn.textContent=`Next Item → (${DC.revealIdx}/${breakdown.length})`;
+}
+
+function showDCScore() {
+  document.getElementById('dc-phase-reveal').style.display='none';
+  document.getElementById('dc-phase-score').style.display='block';
+
+  const score = DC.total;
+  document.getElementById('dc-score-num').textContent = score;
+
+  // Grade message
+  let msg='', desc='';
+  if(score>=90){msg='🏆 Legendary Kollymacha!';desc='You know Kollywood better than most. Your ranking matches the canonical order almost perfectly.';}
+  else if(score>=75){msg='🌟 Expert Kolly Fan!';desc='Impressive! You clearly have deep knowledge of Tamil cinema\'s hierarchy.';}
+  else if(score>=60){msg='🎬 Solid Kolly Knowledge';desc='Good job! A few items were off, but you clearly know your Tamil cinema.';}
+  else if(score>=45){msg='🎵 Getting There!';desc='You know the big names but the order tripped you up. Keep watching more Kollywood!';}
+  else if(score>=30){msg='🍿 Casual Fan';desc='You know some names but the ranking order was challenging. Time for a Kollywood marathon!';}
+  else{msg='😅 New to Kollywood?';desc='Don\'t worry — after watching more Tamil films, this will come naturally!';}
+
+  document.getElementById('dc-score-grade-msg').textContent = msg;
+  document.getElementById('dc-score-desc').textContent = desc;
+
+  // Colour ring border
+  const ring=document.getElementById('dc-score-ring');
+  ring.style.borderColor = score>=75?'var(--green)':score>=50?'var(--gold)':'var(--red)';
+
+  // Breakdown
+  const bdEl=document.getElementById('dc-score-breakdown'); bdEl.innerHTML='';
+  DC.breakdown.forEach(item=>{
+    let dn=item.item;if(item.item.includes('–'))dn=item.item.split('–')[0].trim();
+    const d=document.createElement('div');
+    d.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:0.82rem;';
+    d.innerHTML=`<div style="width:28px;text-align:center;font-family:\'Bebas Neue\',sans-serif;font-size:1rem;color:${item.pts>=8?'var(--green)':item.pts>=5?'var(--gold)':'var(--red)'}">${item.pts}</div><div style="flex:1">${dn}</div><div style="color:var(--muted);font-size:0.75rem">You:#${item.userPos} → Correct:#${item.correctPos}</div>`;
+    bdEl.appendChild(d);
+  });
+
+  // Correct order
+  const coEl=document.getElementById('dc-correct-order'); coEl.innerHTML='';
+  DC.correctOrder.forEach((item,i)=>{
+    let dn=item;if(item.includes('–'))dn=item.split('–')[0].trim();
+    const d=document.createElement('div');
+    d.style.cssText='display:flex;align-items:center;gap:10px;padding:8px 14px;background:var(--surface2);border:1px solid var(--border);border-radius:8px;font-size:0.82rem;';
+    const c=i===0?'var(--gold)':i===1?'#c0c0c0':i===2?'#cd7f32':'var(--muted)';
+    d.innerHTML=`<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.1rem;width:24px;color:${c}">${i+1}</div><div>${dn}</div>`;
+    coEl.appendChild(d);
+  });
+}
+
+// ─────────────────────────────────────────────
+// MULTIPLAYER — MODALS, LOBBY, GAME
+// ─────────────────────────────────────────────
+function openModal(n){document.getElementById('modal-'+n).classList.add('open');}
+function closeModal(n){document.getElementById('modal-'+n).classList.remove('open');}
+function goHome(){location.reload();}
+
+function createRoom(){
+  const name=document.getElementById('cr-name').value.trim();
+  if(!name){showErr('cr-err','Enter your name');return;}
+  socket.emit('createRoom',{name},(res)=>{
+    if(!res.ok){showErr('cr-err',res.error);return;}
+    closeModal('create');
+    G.playerId=res.playerId;G.roomCode=res.code;G.isHost=true;
+    applyRoomUpdate(res.room);show('lobby');
+  });
+}
+function joinRoom(){
+  const name=document.getElementById('jo-name').value.trim();
+  const code=document.getElementById('jo-code').value.trim().toUpperCase();
+  if(!name||!code){showErr('jo-err','Enter name and code');return;}
+  socket.emit('joinRoom',{name,code},(res)=>{
+    if(!res.ok){showErr('jo-err',res.error);return;}
+    closeModal('join');
+    G.playerId=res.playerId;G.roomCode=res.code;G.isHost=false;
+    applyRoomUpdate(res.room);show('lobby');
+  });
+}
+function showErr(id,msg){const el=document.getElementById(id);el.textContent=msg;el.style.display='block';setTimeout(()=>el.style.display='none',3000);}
+function copyCode(){navigator.clipboard?.writeText(G.roomCode);const el=document.getElementById('lobby-code');const orig=el.textContent;el.textContent='✓ COPIED!';el.style.color='var(--green)';setTimeout(()=>{el.textContent=orig;el.style.color='';},1500);}
+
+function applyRoomUpdate(room){
+  G.players=room.players;G.isHost=room.hostId===G.playerId;G.settings=room.settings;
+  document.getElementById('lobby-code').textContent=room.code;
+  document.getElementById('lobby-sub').textContent=`${room.players.length} player${room.players.length>1?'s':''} in room`;
+  renderLobbyPlayers(room.players,room.hostId);
+  document.getElementById('host-settings').style.display=G.isHost?'block':'none';
+  document.getElementById('guest-wait').style.display=G.isHost?'none':'block';
+  if(G.isHost) syncSettingsUI(room.settings);
+}
+function renderLobbyPlayers(players,hostId){
+  const el=document.getElementById('lobby-players');el.innerHTML='';
+  players.forEach(p=>{const col=colOf(p.id),em=emOf(p.id);el.innerHTML+=`<div class="player-card${p.id===hostId?' host':''}"><div class="player-avatar" style="background:${col}22;color:${col}">${em}</div><div class="player-name">${p.name}</div><div class="player-status">${p.id===hostId?'👑 Host':'🕹 Player'}${p.id===G.playerId?' · You':''}</div></div>`;});
+}
+function syncSettingsUI(s){
+  document.getElementById('rounds-sel').value=s.rounds;
+  document.getElementById('time-sel').value=s.timePerRound;
+  const el=document.getElementById('cat-chips');
+  if(!el.children.length) buildCatChips(s.selectedCats);
+  else document.querySelectorAll('#cat-chips .chip').forEach(chip=>{const cat=CATS.find(c=>c.label===chip.textContent);if(cat)chip.classList.toggle('active',s.selectedCats.includes(cat.id));});
+}
+function buildCatChips(selected){
+  const el=document.getElementById('cat-chips');el.innerHTML='';
+  CATS.forEach(c=>{const chip=document.createElement('div');chip.className='chip'+(selected.includes(c.id)?' active':'');chip.textContent=c.label;chip.onclick=()=>{chip.classList.toggle('active');updateSettings();};el.appendChild(chip);});
+}
+function updateSettings(){
+  if(!G.isHost)return;
+  const rounds=+document.getElementById('rounds-sel').value;
+  const timePerRound=+document.getElementById('time-sel').value;
+  const selectedCats=[...document.querySelectorAll('#cat-chips .chip.active')].map(ch=>CATS.find(c=>c.label===ch.textContent)?.id).filter(Boolean);
+  if(!selectedCats.length)return;
+  socket.emit('updateSettings',{rounds,timePerRound,selectedCats});
+}
+function startGame(){if(!G.isHost)return;socket.emit('startGame');}
+
+// ─────────────────────────────────────────────
+// SOCKET EVENTS
+// ─────────────────────────────────────────────
+socket.on('roomUpdate',room=>{applyRoomUpdate(room);});
+socket.on('chat',msg=>{addChatMsg(msg,'lobby-chat');addChatMsg(msg,'chat-msgs');});
+
+socket.on('roundStart',data=>{
+  G.round=data.round;G.totalRounds=data.totalRounds;G.cat=data.cat;G.items=data.items;
+  G.idx=0;G.rankMap={};G.taken=new Set();G.submitted=false;G.timePerRound=data.timePerRound;
+  document.getElementById('rnd-lbl').textContent=`Round ${data.round} of ${data.totalRounds}`;
+  document.getElementById('rnd-cat').textContent=data.catLabel;
+  buildMPPlaceholders();show('ranking');renderItem();
+  addChatMsg({type:'system',event:true,text:`🎬 Round ${data.round}: Rank these ${data.catLabel}!`},'chat-msgs');
+});
+socket.on('timerTick',t=>{
+  document.getElementById('tr-num').textContent=t;
+  document.getElementById('tr-fill').style.strokeDashoffset=138.2*(1-t/G.timePerRound);
+  document.getElementById('tr-fill').style.stroke=t>20?'var(--red)':'#ff6b35';
+  document.getElementById('tr-num').style.color=t<=10?'var(--red)':'var(--text)';
+});
+socket.on('playerSubmitted',({playerId,name})=>{
+  const chip=document.getElementById('wc-'+playerId);
+  if(chip){chip.className='player-chip done';chip.textContent='✓ '+name;}
+});
+socket.on('revealSlot',data=>{
+  G.currentTargetId=data.targetId;G.myVotedThisSlot=(data.targetId===G.playerId);
+  const isMe=data.targetId===G.playerId,col=colOf(data.targetId);
+  document.getElementById('res-rnd').textContent=`Round ${data.round} of ${data.totalRounds}`;
+  document.getElementById('res-cat').textContent=data.catLabel;
+  document.getElementById('res-prog').style.width=((data.round/data.totalRounds)*100)+'%';
+  document.getElementById('res-player-counter').textContent=`Player ${data.slotIndex+1} of ${data.totalSlots}`;
+  document.getElementById('res-whose-name').innerHTML=`<span style="color:${col}">${isMe?'Your':data.targetName+"'s"} Ranking</span>`;
+  document.getElementById('res-own-tag').innerHTML=isMe?'<span class="tag tag-gold">You</span>':`<span class="tag tag-red">${data.slotIndex+1}/${data.totalSlots}</span>`;
+  const listEl=document.getElementById('res-single-list');
+  listEl.innerHTML=data.ranking.map((item,j)=>{const rc=j===0?'r1':j===1?'r2':j===2?'r3':'';return `<div class="result-item" style="animation:fadeIn 0.25s ${j*0.04}s both"><div class="result-rank ${rc}">${j+1}</div><div>${item||'—'}</div></div>`;}).join('');
+  const sl=document.getElementById('res-slider');sl.value=5;document.getElementById('res-slider-val').textContent='5';
+  document.getElementById('res-vote-btn').disabled=false;
+  document.getElementById('res-vote-area').style.display=isMe?'none':'block';
+  document.getElementById('res-skip-area').style.display=isMe?'block':'none';
+  document.getElementById('res-voted-area').style.display='none';
+  document.getElementById('res-vote-chips').innerHTML='';
+  document.getElementById('skip-vote-chips').innerHTML='';
+  show('results');
+});
+socket.on('voteUpdate',({targetId,voterId,voterName})=>{
+  const chip=`<span class="player-chip done" style="font-size:0.76rem;padding:5px 12px">✓ ${voterId===G.playerId?'You':voterName}</span>`;
+  document.getElementById('res-vote-chips').innerHTML+=chip;
+  document.getElementById('skip-vote-chips').innerHTML+=chip;
+});
+socket.on('roundScores',({scores,players})=>{showRoundScores(scores,players);});
+socket.on('gameOver',({scores,players,rounds})=>{showFinalLeaderboard(scores,players,rounds);});
+socket.on('error',msg=>alert(msg));
+
+// ─────────────────────────────────────────────
+// MULTIPLAYER RANKING UI
+// ─────────────────────────────────────────────
+function renderItem(){
+  const left=document.getElementById('ranking-left');
+  document.getElementById('prog-tag').textContent=`${G.idx} / 10`;
+  document.getElementById('sum-tag').textContent=`${G.idx}/10`;
+  if(G.idx>=10){left.innerHTML=`<div class="all-ranked-msg"><div class="big">✓ All 10 Ranked!</div><p style="margin-top:8px">Hit Submit or wait for the timer.</p><button class="btn btn-primary" style="margin-top:16px" onclick="doSubmit()">Submit Now →</button></div>`;return;}
+  const item=G.items[G.idx];
+  let dn=item,ds='';if(item.includes('–')){const p=item.split('–');dn=p[0].trim();ds=p.slice(1).join('–').trim();}
+  const subHtml=ds?`<div style="display:inline-flex;align-items:center;gap:6px;margin-top:8px;padding:5px 12px;background:var(--surface2);border:1px solid var(--border);border-radius:100px;font-size:0.78rem;color:var(--muted)">${ds}</div>`:'';
+  const btns=Array.from({length:10},(_,i)=>{const r=i+1,t=G.taken.has(r);return `<button class="rank-btn${t?' taken':''}" onclick="assignRank(${r})">${r}</button>`;}).join('');
+  left.innerHTML=`<div style="font-size:0.72rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted)">Item ${G.idx+1} of 10</div><div class="item-card" style="animation:cardIn 0.28s ease both"><div class="item-card-eyebrow">What rank does this deserve?</div><div class="item-card-name">${dn}</div>${subHtml}</div><div><div style="font-size:0.72rem;letter-spacing:0.2em;text-transform:uppercase;color:var(--muted);margin-bottom:10px">Assign a rank — once set, it's locked 🔒</div><div class="rank-picker">${btns}</div></div>`;
+}
+function assignRank(rank){if(G.taken.has(rank))return;const item=G.items[G.idx];G.rankMap[rank]=item;G.taken.add(rank);addToSummary(item,rank);G.idx++;setTimeout(renderItem,80);}
+function buildMPPlaceholders(){const el=document.getElementById('ranked-summary');el.innerHTML='';for(let i=1;i<=10;i++){const d=document.createElement('div');d.className='ranked-ph';d.id='slot-'+i;d.innerHTML=`<div class="ranked-ph-num">${i}</div><div class="ranked-ph-text">Empty</div>`;el.appendChild(d);}}
+function addToSummary(item,rank){const el=document.getElementById('slot-'+rank);if(!el)return;const cc=rank===1?'r1':rank===2?'r2':rank===3?'r3':'';const d=document.createElement('div');d.className='ranked-item';d.id='slot-'+rank;d.innerHTML=`<div class="ranked-item-num ${cc}">${rank}</div><div style="flex:1;font-size:0.8rem">${item}</div>`;el.replaceWith(d);}
+function doSubmit(){
+  if(G.submitted)return;
+  for(let r=1;r<=10;r++){if(!G.taken.has(r)&&G.idx<G.items.length){G.rankMap[r]=G.items[G.idx];G.taken.add(r);addToSummary(G.items[G.idx],r);G.idx++;}}
+  G.submitted=true;
+  const ranking=Array.from({length:10},(_,i)=>G.rankMap[i+1]||'');
+  socket.emit('submitRanking',ranking);
+  const el=document.getElementById('wait-players');el.innerHTML='';
+  G.players.forEach(p=>{el.innerHTML+=`<div class="player-chip" id="wc-${p.id}">⏳ ${p.name}</div>`;});
+  const own=document.getElementById('wc-'+G.playerId);if(own){own.className='player-chip done';own.textContent='✓ '+(G.players.find(p=>p.id===G.playerId)?.name||'You');}
+  show('waiting');
+}
+function submitVote(){
+  if(G.myVotedThisSlot)return;
+  const score=parseInt(document.getElementById('res-slider').value);
+  G.myVotedThisSlot=true;
+  document.getElementById('res-vote-btn').disabled=true;
+  socket.emit('submitVote',{targetId:G.currentTargetId,score});
+  document.getElementById('res-vote-area').style.display='none';
+  document.getElementById('res-voted-area').style.display='block';
+}
+function showRoundScores(scores,players){
+  document.getElementById('rs-title').textContent=`Round ${G.round} Scores`;
+  document.getElementById('rs-info').textContent=`Round ${G.round} of ${G.totalRounds}`;
+  const sorted=[...players].sort((a,b)=>(scores[b.id]||0)-(scores[a.id]||0));
+  const el=document.getElementById('rs-list');el.innerHTML='';
+  const medals=['🥇','🥈','🥉'];
+  sorted.forEach((p,i)=>{const r=i+1,sc=scores[p.id]||0,col=colOf(p.id);const d=document.createElement('div');d.className=`lb-item${r===1?' top1':r===2?' top2':r===3?' top3':''}`;d.style.animationDelay=(i*0.08)+'s';d.innerHTML=`<div class="lb-rank${r<=3?' r'+r:''}">${medals[r-1]||r}</div><div style="flex:1"><div class="lb-name" style="color:${col}">${p.name}${p.id===G.playerId?' <span class="tag tag-gold">You</span>':''}</div></div><div style="text-align:right"><div class="lb-score">${sc}</div><div class="lb-score-lbl">pts</div></div>`;el.appendChild(d);});
+  document.getElementById('rs-next-msg').textContent=G.round>=G.totalRounds?'':'Next round in 5 seconds…';
+  show('roundscores');
+}
+function showFinalLeaderboard(scores,players,rounds){
+  document.getElementById('lb-info').textContent=`${rounds} rounds · ${players.length} players`;
+  const sorted=[...players].sort((a,b)=>(scores[b.id]||0)-(scores[a.id]||0));
+  const el=document.getElementById('lb-list');el.innerHTML='';
+  const medals=['🥇','🥈','🥉'];
+  sorted.forEach((p,i)=>{const r=i+1,sc=scores[p.id]||0,col=colOf(p.id);const d=document.createElement('div');d.className=`lb-item${r===1?' top1':r===2?' top2':r===3?' top3':''}`;d.style.animationDelay=(i*0.1)+'s';d.innerHTML=`<div class="lb-rank${r<=3?' r'+r:''}">${medals[r-1]||r}</div><div style="flex:1"><div class="lb-name" style="color:${col}">${p.name}${p.id===G.playerId?' <span class="tag tag-gold">You</span>':''}</div></div><div style="text-align:right"><div class="lb-score">${sc}</div><div class="lb-score-lbl">pts</div></div>`;el.appendChild(d);});
+  show('leaderboard');
+}
+function addChatMsg(msg,elId){
+  const el=document.getElementById(elId);if(!el)return;
+  const d=document.createElement('div');
+  if(msg.type==='system'){d.className='chat-msg system'+(msg.event?' event':'');d.textContent=msg.text;}
+  else{const isMe=msg.senderId===G.playerId,col=colOf(msg.senderId||'x');d.className='chat-msg';d.innerHTML=`<span class="sender" style="color:${col}">${isMe?'You':msg.sender}: </span>${msg.text}`;}
+  el.appendChild(d);el.scrollTop=el.scrollHeight;
+}
+function sendChat(inputId){const inp=document.getElementById(inputId),t=inp.value.trim();if(!t)return;inp.value='';socket.emit('chat',t);}
+</script>
+</body>
+</html>
